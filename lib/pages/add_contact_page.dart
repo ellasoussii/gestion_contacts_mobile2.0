@@ -1,9 +1,8 @@
-// pages/add_contact_page.dart
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../models/contact.dart';
-import '../database/db_helper.dart';
+import '../services/api_service.dart'; // ✅ API au lieu de DB
 
 class AddContactPage extends StatefulWidget {
   final int userId;
@@ -30,7 +29,8 @@ class _AddContactPageState extends State<AddContactPage> {
     );
     if (date != null) {
       setState(() {
-        birthdate = "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
+        birthdate =
+            "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
       });
     }
   }
@@ -50,17 +50,8 @@ class _AddContactPageState extends State<AddContactPage> {
     if (name.isEmpty || phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.error, color: Colors.white),
-              SizedBox(width: 12),
-              Text("Nom et téléphone sont obligatoires !", style: TextStyle(fontWeight: FontWeight.bold)),
-            ],
-          ),
+          content: Text("Nom et téléphone sont obligatoires !"),
           backgroundColor: Colors.red,
-          duration: Duration(seconds: 4),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
         ),
       );
       return;
@@ -69,16 +60,21 @@ class _AddContactPageState extends State<AddContactPage> {
     final contact = Contact(
       userId: widget.userId,
       name: name,
-      surname: surnameController.text.trim().isEmpty ? null : surnameController.text.trim(),
+      surname: surnameController.text.trim().isEmpty
+          ? null
+          : surnameController.text.trim(),
       phone: phone,
       birthdate: birthdate,
       photo: imageFile?.path,
     );
 
-    final int newId = await DatabaseHelper.instance.addContact(contact);
+    // ✅ ENVOI AU SERVEUR (FastAPI)
+    await ApiService.addContact(contact);
+
     if (!mounted) return;
 
-    Navigator.pop(context, contact.copyWith(id: newId));
+    // ✅ Retour à la page précédente
+    Navigator.pop(context, true);
   }
 
   @override
@@ -103,28 +99,47 @@ class _AddContactPageState extends State<AddContactPage> {
                 child: CircleAvatar(
                   radius: 55,
                   backgroundColor: Colors.grey[300],
-                  backgroundImage: imageFile != null ? FileImage(imageFile!) : null,
-                  child: imageFile == null ? const Icon(Icons.camera_alt, size: 35) : null,
+                  backgroundImage:
+                      imageFile != null ? FileImage(imageFile!) : null,
+                  child: imageFile == null
+                      ? const Icon(Icons.camera_alt, size: 35)
+                      : null,
                 ),
               ),
               const SizedBox(height: 20),
 
-              TextField(controller: nameController, decoration: const InputDecoration(labelText: "Nom ", border: OutlineInputBorder())),
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: "Nom"),
+              ),
               const SizedBox(height: 12),
-              TextField(controller: surnameController, decoration: const InputDecoration(labelText: "Prénom", border: OutlineInputBorder())),
+
+              TextField(
+                controller: surnameController,
+                decoration: const InputDecoration(labelText: "Prénom"),
+              ),
               const SizedBox(height: 12),
-              TextField(controller: phoneController, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: "Téléphone ", border: OutlineInputBorder())),
+
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: "Téléphone"),
+              ),
               const SizedBox(height: 12),
 
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      birthdate == null ? "Date de naissance " : "Date : $birthdate",
-                      style: const TextStyle(fontSize: 16),
+                      birthdate == null
+                          ? "Date de naissance"
+                          : "Date : $birthdate",
                     ),
                   ),
-                  ElevatedButton(onPressed: pickDate, child: const Text("Choisir")),
+                  ElevatedButton(
+                    onPressed: pickDate,
+                    child: const Text("Choisir"),
+                  ),
                 ],
               ),
 
@@ -132,27 +147,12 @@ class _AddContactPageState extends State<AddContactPage> {
 
               ElevatedButton(
                 onPressed: _save,
-                style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 56), elevation: 3),
-                child: const Text("Ajouter le contact", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: const Text("Ajouter le contact"),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-extension on Contact {
-  Contact copyWith({int? id}) {
-    return Contact(
-      id: id ?? this.id,
-      userId: userId,
-      name: name,
-      surname: surname,
-      phone: phone,
-      birthdate: birthdate,
-      photo: photo,
     );
   }
 }
